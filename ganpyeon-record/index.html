@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="간편기록">
+<title>간편기록</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <div class="top">
+    <button class="tab" data-sec="att">출결</button>
+    <button class="tab" data-sec="guide">생활지도</button>
+    <span id="left" class="left"></span>
+  </div>
+
+  <form id="form" class="line" autocomplete="off">
+    <label for="text" class="sr">한 줄 입력</label>
+    <input id="text" enterkeyhint="done">
+    <button type="submit" class="save">저장</button>
+  </form>
+  <div id="editbar" class="editbar" hidden>
+    <button id="del" type="button" class="link danger">삭제</button>
+    <button id="cancel" type="button" class="link">취소</button>
+  </div>
+
+  <div class="bar">
+    <span id="views">
+      <button class="link view" data-view="cal">달력</button>
+      <button class="link view" data-view="list">리스트</button>
+    </span>
+    <button id="excel" class="link excel">엑셀 받기</button>
+  </div>
+
+  <section id="cal" hidden>
+    <div class="month">
+      <button id="prev" class="link" aria-label="이전 달">‹</button>
+      <strong id="monthLabel"></strong>
+      <button id="next" class="link" aria-label="다음 달">›</button>
+    </div>
+    <div class="week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="list">
+    <div class="filters">
+      <label for="fwho" class="sr">학생별</label>
+      <select id="fwho"></select>
+      <label for="fdate" class="sr">날짜별</label>
+      <select id="fdate"></select>
+    </div>
+    <div id="rows"></div>
+  </section>
+
+  <section id="notice" class="notice">
+    <div class="noticeHead">
+      <label for="noticeText">학부모 안내문</label>
+      <button id="copy" class="small">복사</button>
+    </div>
+    <textarea id="noticeText" rows="2"></textarea>
+  </section>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
