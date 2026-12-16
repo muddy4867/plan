@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마이크 거리 시험</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#eee);--sub:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--box:light-dark(#f4f5f7,#1c1d20);--acc:#2f6bff;--red:#e5484d;--ok:#1a9b5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Apple SD Gothic Neo",sans-serif;padding:16px 16px 40px;max-width:640px}
+h1{font-size:24px;margin:4px 0}
+h2{font-size:17px;margin:24px 0 8px}
+p{margin:4px 0}
+.sub{color:var(--sub);font-size:14px}
+button{font:inherit}
+#mic{width:100%;height:72px;border:0;border-radius:18px;font-size:20px;font-weight:700;color:#fff;background:var(--acc);margin-top:14px}
+#mic.on{background:var(--red)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.seg button{height:52px;border-radius:12px;border:2px solid var(--line);background:var(--box);color:var(--ink);font-size:15px;font-weight:600}
+.seg button.sel{border-color:var(--acc);color:var(--acc)}
+.seg3{grid-template-columns:repeat(3,1fr)}
+.meter{height:44px;background:var(--box);border-radius:12px;overflow:hidden;position:relative;margin-top:8px}
+.meter i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,var(--ok),#f5b700 70%,var(--red));transition:width .08s}
+.meter b{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);left:0}
+.read{display:flex;justify-content:space-between;font-size:14px;color:var(--sub);margin-top:4px}
+#big{font-size:40px;font-weight:800;text-align:center;margin-top:6px}
+#measure{width:100%;height:64px;border:0;border-radius:16px;background:var(--ink);color:var(--bg);font-size:18px;font-weight:700;margin-top:14px}
+#measure:disabled{opacity:.4}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n{font-weight:700}
+audio{width:100%;margin-top:8px}
+.small{height:48px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--box);color:var(--ink);font-size:16px;margin-top:10px}
+ol{padding-left:20px;margin:6px 0}
+#settings{font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<h1>마이크 거리 시험</h1>
+<p class="sub">상대방 목소리가 마이크에 얼마나 들어오는지 막대로 재는 페이지입니다. 소리는 저장하지 않고 어디로도 보내지 않습니다. 폰 안에서 크기만 잽니다.</p>
+
+<button id="mic">🎙 마이크 켜기</button>
+
+<h2>잡음 제거</h2>
+<div class="seg" id="modeSeg">
+  <button data-v="on" class="sel">켬 (기본)</button>
+  <button data-v="off">끔</button>
+</div>
+<p id="settings">마이크를 켜면 실제로 적용된 설정이 여기 나옵니다.</p>
+
+<h2>지금 소리 크기</h2>
+<div id="big">0</div>
+<div class="meter"><i id="bar"></i><b id="peak"></b></div>
+<div class="read"><span>조용함 0</span><span>아주 큼 100</span></div>
+
+<h2>측정하기</h2>
+<p class="sub">누가 말하나요?</p>
+<div class="seg seg3" id="whoSeg">
+  <button data-v="조용할 때" class="sel">아무도 안 말함</button>
+  <button data-v="내 목소리">내가 말함</button>
+  <button data-v="상대 목소리">상대가 말함</button>
+</div>
+<p class="sub" style="margin-top:10px">폰은 어디에 있나요?</p>
+<div class="seg seg3" id="posSeg">
+  <button data-v="손에 듦" class="sel">손에 듦</button>
+  <button data-v="탁자 가운데">탁자 가운데</button>
+  <button data-v="상대 가까이">상대 가까이</button>
+</div>
+<button id="measure" disabled>⏱ 5초 측정</button>
+<p id="mstate" class="sub"></p>
+<audio id="play" controls hidden></audio>
+<p id="playNote" class="sub" hidden>방금 5초 녹음을 들어 볼 수 있습니다. 상대 목소리가 알아들을 만한지 확인해 주세요. (다음 측정을 하면 지워집니다)</p>
+
+<h2>결과</h2>
+<table>
+  <thead><tr><th>누가</th><th>위치</th><th>잡음제거</th><th>평균</th><th>최대</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="5" class="sub">아직 측정한 것이 없습니다.</td></tr></tbody>
+</table>
+<button class="small" id="copy">📋 결과 복사</button>
+<p id="copied" class="sub"></p>
+
+<h2>시험 순서</h2>
+<ol>
+  <li>[마이크 켜기]를 누르고 허용합니다.</li>
+  <li>아무도 말하지 않을 때 5초 측정 (기준값)</li>
+  <li>폰을 손에 들고 내가 말할 때 5초 측정</li>
+  <li>상대가 1~2m 떨어져서 말할 때, 폰 위치 3가지 × 잡음 제거 켬/끔으로 측정해 봅니다.</li>
+  <li>녹음을 들어 보고 상대 목소리가 알아들을 만했는지 아래에 체크합니다.</li>
+  <li>[결과 복사]를 누르고 대화창에 붙여 넣어 주세요.</li>
+</ol>
+<label style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="clear" style="width:22px;height:22px"> 녹음에서 상대 목소리가 또렷하게 들렸다</label>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let stream=null,ctx=null,an=null,src=null,raf=0,level=0,peakHold=0,mode='on',who='조용할 때',pos='손에 듦',busy=false,applied='';
+const results=[];
+const buf=new Float32Array(2048);
+
+function seg(id,set){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;[...$(id).children].forEach(x=>x.classList.toggle('sel',x===b));set(b.dataset.v)})}
+seg('whoSeg',v=>who=v);seg('posSeg',v=>pos=v);
+seg('modeSeg',async v=>{mode=v;if(stream){stop();await start()}});
+
+function score(){
+  an.getFloatTimeDomainData(buf);
+  let s=0;for(const x of buf)s+=x*x;
+  const db=20*Math.log10(Math.sqrt(s/buf.length)+1e-9);
+  return Math.max(0,Math.min(100,Math.round((db+70)/70*100)));
+}
+function loop(){
+  level=score();
+  peakHold=Math.max(level,peakHold-0.5);
+  $('big').textContent=level;$('bar').style.width=level+'%';$('peak').style.left=Math.min(99,peakHold)+'%';
+  raf=requestAnimationFrame(loop);
+}
+async function start(){
+  const off=mode==='off';
+  const c=off?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:c})}
+  catch(e){$('settings').textContent='마이크를 켜지 못했습니다: '+e.message;return}
+  const st=stream.getAudioTracks()[0].getSettings();
+  const yn=v=>v===undefined?'알 수 없음':v?'켬':'끔';
+  applied=`메아리 제거 ${yn(st.echoCancellation)}, 잡음 제거 ${yn(st.noiseSuppression)}, 자동 음량 ${yn(st.autoGainControl)}`;
+  $('settings').textContent='실제 적용: '+applied;
+  ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  an=ctx.createAnalyser();an.fftSize=2048;
+  src=ctx.createMediaStreamSource(stream);src.connect(an);
+  $('mic').textContent='⏹ 마이크 끄기';$('mic').className='on';$('measure').disabled=false;
+  loop();
+}
+function stop(){
+  cancelAnimationFrame(raf);
+  if(src)src.disconnect();
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;$('mic').textContent='🎙 마이크 켜기';$('mic').className='';$('measure').disabled=true;
+  $('big').textContent=0;$('bar').style.width=0;
+}
+$('mic').addEventListener('click',()=>stream?stop():start());
+
+function render(){
+  $('rows').innerHTML='';
+  for(const r of results){
+    const tr=document.createElement('tr');
+    for(const [k,v] of [[0,r.who],[0,r.pos],[0,r.mode],[1,r.avg],[1,r.max]]){const td=document.createElement('td');td.textContent=v;if(k)td.className='n';tr.appendChild(td)}
+    $('rows').appendChild(tr);
+  }
+}
+$('measure').addEventListener('click',()=>{
+  if(busy||!stream)return;busy=true;$('measure').disabled=true;
+  const vals=[];let rec=null,chunks=[];
+  $('play').hidden=true;$('playNote').hidden=true;
+  try{rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);rec.start()}catch(e){rec=null}
+  const t0=Date.now();
+  const iv=setInterval(()=>{
+    vals.push(level);
+    const left=5-Math.floor((Date.now()-t0)/1000);
+    $('mstate').textContent=`측정 중… ${left}초 (${who} / ${pos})`;
+    if(Date.now()-t0>=5000){
+      clearInterval(iv);
+      const avg=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length),max=Math.max(...vals);
+      if(results.length===0&&$('rows').children.length)$('rows').innerHTML='';
+      results.push({who,pos,mode:mode==='on'?'켬':'끔',avg,max});render();
+      $('mstate').textContent=`측정 끝: 평균 ${avg}, 최대 ${max}`;
+      if(rec){rec.onstop=()=>{const b=new Blob(chunks,{type:rec.mimeType||'audio/mp4'});$('play').src=URL.createObjectURL(b);$('play').hidden=false;$('playNote').hidden=false};try{rec.stop()}catch(e){}}
+      busy=false;$('measure').disabled=!stream;
+    }
+  },100);
+});
+$('copy').addEventListener('click',async()=>{
+  const lines=results.map(r=>`- ${r.who} / ${r.pos} / 잡음제거 ${r.mode}: 평균 ${r.avg}, 최대 ${r.max}`).join('\n')||'(측정 없음)';
+  const txt=`[마이크 거리 시험 결과]
+${lines}
+상대 목소리 녹음이 또렷했음: ${$('clear').checked?'예':'아니오'}
+마지막 적용 설정: ${applied||'(없음)'}
+브라우저: ${navigator.userAgent}`;
+  try{await navigator.clipboard.writeText(txt);$('copied').textContent='복사했습니다. 대화창에 붙여 넣어 주세요.'}
+  catch(e){$('copied').textContent='복사가 안 됐습니다. 화면을 캡처해서 보내 주셔도 됩니다.'}
+});
+}
+</script>
+</body>
+</html>
