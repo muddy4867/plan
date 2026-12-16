@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아이폰 음성인식 시험</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#eee);--sub:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--box:light-dark(#f4f5f7,#1c1d20);--acc:#2f6bff;--red:#e5484d;--ok:#1a9b5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Apple SD Gothic Neo",sans-serif;padding:16px;padding-bottom:40px;max-width:640px;margin-inline:auto}
+h1{font-size:24px;margin:4px 0 4px}
+h2{font-size:17px;margin:24px 0 8px}
+p{margin:4px 0}
+.sub{color:var(--sub);font-size:14px}
+.badge{display:inline-block;padding:4px 10px;border-radius:99px;font-size:14px;font-weight:600;background:var(--box)}
+.ok{color:var(--ok)}.bad{color:var(--red)}
+#mic{width:100%;height:88px;border:0;border-radius:20px;font-size:22px;font-weight:700;color:#fff;background:var(--acc);margin-top:16px}
+#mic.on{background:var(--red)}
+label.opt{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px}
+input[type=checkbox]{width:22px;height:22px}
+#text{min-height:140px;background:var(--box);border-radius:14px;padding:14px;font-size:18px;white-space:pre-wrap}
+#interim{color:var(--sub)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats div{background:var(--box);border-radius:12px;padding:10px}
+.stats b{display:block;font-size:22px}
+.stats span{font-size:13px;color:var(--sub)}
+#log{background:var(--box);border-radius:12px;padding:10px;font-size:13px;max-height:220px;overflow:auto;white-space:pre-wrap}
+.check label{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+button.small{height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--box);color:var(--ink);font-size:16px;margin-top:10px;width:100%}
+ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<h1>아이폰 음성인식 시험</h1>
+<p class="sub">반박 코치 앱을 만들기 전에, 이 폰에서 한국어 받아쓰기가 잘 되는지 확인하는 페이지입니다. 소리는 저장하지 않습니다.</p>
+
+<p style="margin-top:12px">지원 여부: <span id="support" class="badge">확인 중…</span></p>
+
+<button id="mic">🎙 시작</button>
+<label class="opt"><input type="checkbox" id="auto" checked> 저절로 꺼지면 다시 켜기</label>
+
+<h2>받아쓴 글</h2>
+<div id="text"><span id="final"></span><span id="interim"></span></div>
+<button class="small" id="clear">글 지우기</button>
+
+<h2>측정값</h2>
+<div class="stats">
+  <div><b id="sOn">0초</b><span>켜져 있던 시간</span></div>
+  <div><b id="sCut">0번</b><span>저절로 꺼진 횟수</span></div>
+  <div><b id="sFirst">-</b><span>첫 글자가 나오기까지</span></div>
+  <div><b id="sChars">0자</b><span>받아쓴 글자 수</span></div>
+</div>
+
+<h2>직접 확인해 주세요</h2>
+<div class="check">
+  <label><input type="checkbox" id="c1"> 시작할 때 "띵" 같은 효과음이 났다</label>
+  <label><input type="checkbox" id="c2"> 화면 위에 주황색 점이 보였다</label>
+  <label><input type="checkbox" id="c3"> 한국어가 대체로 정확하게 받아써졌다</label>
+  <label><input type="checkbox" id="c4"> 다른 사람 목소리(1~2m 거리)도 받아써졌다</label>
+</div>
+
+<h2>시험 순서</h2>
+<ol>
+  <li>사파리로 이 페이지를 엽니다.</li>
+  <li>[시작]을 누르고 마이크 허용을 누릅니다.</li>
+  <li>30초쯤 평소처럼 말해 봅니다. 중간에 5초쯤 말을 멈춰도 봅니다.</li>
+  <li>옆 사람이나 TV 소리도 받아써지는지 봅니다.</li>
+  <li>위 체크를 하고 [결과 복사]를 눌러 대화창에 붙여 넣어 주세요.</li>
+</ol>
+<p class="sub">안 될 때: 설정 &gt; 일반 &gt; 키보드 &gt; '받아쓰기 활성화'가 켜져 있는지 확인해 주세요. (필요한지는 기기마다 다를 수 있음)</p>
+
+<button class="small" id="copy">📋 결과 복사</button>
+<p id="copied" class="sub"></p>
+
+<h2>기록</h2>
+<div id="log"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const log=m=>{const t=new Date().toLocaleTimeString('ko-KR');$('log').textContent=`${t}  ${m}\n`+$('log').textContent};
+let rec=null,want=false,onSince=0,onTotal=0,cuts=0,startAt=0,firstMs=null,finalText='',timer=null;
+
+if(SR){$('support').textContent='지원됨';$('support').className='badge ok'}
+else{$('support').textContent='지원 안 됨';$('support').className='badge bad';$('mic').disabled=true;log('이 브라우저에는 음성인식 기능이 없습니다')}
+log('브라우저: '+navigator.userAgent);
+
+function make(){
+  const r=new SR();
+  r.lang='ko-KR';r.continuous=true;r.interimResults=true;
+  r.onstart=()=>{onSince=Date.now();log('켜짐')};
+  r.onaudiostart=()=>log('소리 받기 시작');
+  r.onspeechstart=()=>log('말소리 감지');
+  r.onresult=e=>{
+    if(firstMs===null){firstMs=Date.now()-startAt;$('sFirst').textContent=(firstMs/1000).toFixed(1)+'초'}
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const s=e.results[i][0].transcript;
+      if(e.results[i].isFinal){finalText+=s.trim()+' ';log('확정: '+s)}else interim+=s;
+    }
+    $('final').textContent=finalText;$('interim').textContent=interim;
+    $('sChars').textContent=finalText.replace(/\s/g,'').length+'자';
+  };
+  r.onerror=e=>log('오류: '+e.error+(e.message?' ('+e.message+')':''));
+  r.onend=()=>{
+    if(onSince){onTotal+=Date.now()-onSince;onSince=0}
+    log('꺼짐');
+    if(want){
+      cuts++;$('sCut').textContent=cuts+'번';
+      if($('auto').checked){setTimeout(()=>{if(want)try{rec=make();rec.start()}catch(err){log('다시 켜기 실패: '+err.message)}},300)}
+      else stopUI();
+    }
+  };
+  return r;
+}
+function tick(){const ms=onTotal+(onSince?Date.now()-onSince:0);$('sOn').textContent=Math.round(ms/1000)+'초'}
+function stopUI(){want=false;$('mic').textContent='🎙 시작';$('mic').className='';clearInterval(timer);tick()}
+
+$('mic').addEventListener('click',()=>{
+  if(!want){
+    want=true;startAt=Date.now();firstMs=null;$('sFirst').textContent='-';
+    $('mic').textContent='⏹ 멈추기';$('mic').className='on';
+    timer=setInterval(tick,500);
+    try{rec=make();rec.start()}catch(err){log('시작 실패: '+err.message);stopUI()}
+  }else{stopUI();try{rec&&rec.stop()}catch(e){}}
+});
+$('clear').addEventListener('click',()=>{finalText='';$('final').textContent='';$('interim').textContent='';$('sChars').textContent='0자'});
+$('copy').addEventListener('click',async()=>{
+  const yes=id=>$(id).checked?'예':'아니오';
+  const txt=`[아이폰 음성인식 시험 결과]
+지원: ${$('support').textContent}
+켜져 있던 시간: ${$('sOn').textContent} / 저절로 꺼진 횟수: ${$('sCut').textContent}
+첫 글자까지: ${$('sFirst').textContent} / 글자 수: ${$('sChars').textContent}
+효과음: ${yes('c1')} / 주황색 점: ${yes('c2')} / 정확도 괜찮음: ${yes('c3')} / 다른 사람 목소리: ${yes('c4')}
+받아쓴 글: ${finalText.slice(0,300)}
+기록:
+${$('log').textContent.split('\n').slice(0,25).join('\n')}`;
+  try{await navigator.clipboard.writeText(txt);$('copied').textContent='복사했습니다. 대화창에 붙여 넣어 주세요.'}
+  catch(e){$('copied').textContent='복사가 안 됐습니다. 화면을 캡처해서 보내 주셔도 됩니다.'}
+});
+}
+</script>
+</body>
+</html>
