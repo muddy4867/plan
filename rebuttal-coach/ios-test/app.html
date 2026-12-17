@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>반박 코치</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#eee);--sub:light-dark(#666,#a5a5a5);--line:light-dark(#e2e4e8,#2c2d31);--box:light-dark(#f4f5f7,#1c1d20);--acc:#2f6bff;--accbg:light-dark(#eaf0ff,#17223d);--opp:#e5484d;--oppbg:light-dark(#fdecec,#3a1a1c);--me:#1a9b5c;--mebg:light-dark(#e7f6ee,#15301f);--warn:light-dark(#9a6700,#f5c451);--warnbg:light-dark(#fff4d6,#3a2f12)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0 auto;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:640px}
+button{font:inherit;color:inherit}
+.screen{display:none;min-height:100%;padding:16px}
+.screen.show{display:flex;flex-direction:column}
+.demo{display:inline-block;font-size:12px;font-weight:700;color:var(--warn);background:var(--warnbg);padding:2px 8px;border-radius:99px}
+h1{font-size:28px;line-height:1.15;margin:10px 0 4px}
+.sub{color:var(--sub);font-size:14px;margin:0}
+label.t{display:block;font-weight:700;margin:20px 0 8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{height:56px;border-radius:14px;border:2px solid var(--line);background:var(--box);font-size:16px;font-weight:700}
+.seg button.sel{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--box);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+.go{margin-top:auto;height:60px;border:0;border-radius:16px;background:var(--acc);color:#fff;font-size:18px;font-weight:700;width:100%}
+.spacer{height:24px}
+
+/* 대화 화면 */
+#talk{padding:0;height:100vh;height:100dvh}
+#talk.show{display:flex}
+.top{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.top b{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{font-size:13px;font-weight:700;color:var(--opp)}
+.live::before{content:"● "}
+.coach{padding:14px 16px;flex:1;overflow:auto}
+.card{border-radius:18px;background:var(--box);padding:14px 16px}
+.card.wait{color:var(--sub);text-align:center;padding:28px 16px}
+.row{padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row small{display:block;font-size:13px;font-weight:700;color:var(--sub)}
+.row p{margin:2px 0 0}
+.row.claim p{font-weight:700}
+.row.counter{background:var(--accbg);margin:6px -8px;padding:10px 8px;border-radius:12px;border:0}
+.row.counter p{font-size:18px;font-weight:700}
+.row.say{background:var(--mebg);margin:6px -8px;padding:10px 8px;border-radius:12px;border:0}
+.row.say p{font-size:18px;font-weight:700}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--warn);background:var(--warnbg);padding:1px 7px;border-radius:99px;margin-left:4px;vertical-align:1px}
+.thinking{display:flex;align-items:center;justify-content:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:b 1s infinite}
+.dot:nth-child(2){animation-delay:.15s}.dot:nth-child(3){animation-delay:.3s}
+@keyframes b{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+details{margin-top:8px;font-size:14px;color:var(--sub)}
+details summary{cursor:pointer;padding:6px 0}
+details .card{margin-top:6px;font-size:14px;color:var(--ink)}
+.log{flex:none;height:150px;overflow:auto;padding:4px 16px 12px;border-top:1px solid var(--line)}
+.log h3{font-size:13px;color:var(--sub);margin:10px 0 6px}
+.line{display:flex;gap:8px;margin:6px 0;font-size:15px}
+.who{flex:none;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;height:fit-content;margin-top:2px}
+.who.opp{color:var(--opp);background:var(--oppbg)}
+.who.me{color:var(--me);background:var(--mebg)}
+.line.interim span:last-child{color:var(--sub)}
+.bar{flex:none;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar button{height:52px;border-radius:14px;border:2px solid var(--line);background:var(--box);font-weight:700;font-size:15px}
+.bar .sp.opp.sel{border-color:var(--opp);background:var(--oppbg);color:var(--opp)}
+.bar .sp.me.sel{border-color:var(--me);background:var(--mebg);color:var(--me)}
+.bar .help{background:var(--acc);border-color:var(--acc);color:#fff}
+.bar .stop{color:var(--sub)}
+
+/* 정리 화면 */
+.sum{border-radius:16px;background:var(--box);padding:14px 16px;margin-top:12px}
+.sum small{font-size:13px;font-weight:700;color:var(--sub)}
+.sum p{margin:2px 0 8px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+.tip{margin-top:20px;border-radius:14px;background:var(--accbg);padding:12px 14px;font-size:15px}
+.tip b{display:block;margin-bottom:2px}
+.warnbox{margin-top:16px;border-radius:14px;background:var(--warnbg);color:var(--warn);padding:12px 14px;font-size:15px;font-weight:600}
+.live{border:0;background:none;padding:6px 0 6px 8px}
+.live.off{color:var(--sub)}
+.live.need{color:var(--warn)}
+.empty{color:var(--sub);font-size:14px;margin:8px 0}
+.ph{color:var(--sub);font-style:italic}
+#interim[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<!-- 1. 시작 화면 -->
+<section class="screen show" id="start">
+  <span class="demo">2단계 시험판 · AI 코칭은 아직 없어요</span>
+  <h1>반박 코치</h1>
+  <p class="sub">상대 말을 듣고, 반박할 말과 근거를 바로 알려 드려요.</p>
+
+  <label class="t">어디에 쓰나요?</label>
+  <div class="seg" id="modeSeg">
+    <button data-v="work" class="sel">💼 업무</button>
+    <button data-v="class">🏫 수업 토론</button>
+  </div>
+
+  <label class="t" for="topic">주제</label>
+  <input id="topic" placeholder="예: 학년 체험학습 장소 정하기">
+
+  <div id="sideBox" hidden>
+    <label class="t">우리 편</label>
+    <div class="seg" id="sideSeg">
+      <button data-v="찬성" class="sel">찬성</button>
+      <button data-v="반대">반대</button>
+    </div>
+  </div>
+
+  <label class="t" for="claim">나의 주장</label>
+  <textarea id="claim" placeholder="예: 가까운 과학관으로 가야 한다."></textarea>
+  <p class="sub" style="margin-top:6px">미리 적어 두면 '내 주장의 이점'을 더 정확하게 알려 드려요. (3단계부터)</p>
+
+  <div class="tip"><b>📱 폰은 이렇게 두세요</b>탁자 가운데, 상대 쪽으로 가깝게 놓아 주세요. 멀리 있는 목소리는 잘 안 들릴 수 있어요.</div>
+  <div class="warnbox" id="noSupport" hidden>이 브라우저에서는 받아쓰기가 안 돼요. 아이폰은 사파리로 열어 주세요.</div>
+
+  <div class="spacer"></div>
+  <button class="go" id="goBtn">시작하기</button>
+</section>
+
+<!-- 2. 대화 화면 -->
+<section class="screen" id="talk">
+  <div class="top"><b id="topTitle"></b><button class="live" id="live">듣는 중</button></div>
+
+  <div class="coach">
+    <div id="cardBox"></div>
+    <details id="prevBox" hidden><summary id="prevSum"></summary><div id="prevList"></div></details>
+  </div>
+
+  <div class="log" id="log"><h3>대화</h3><div id="lines"></div><div class="line interim" id="interim" hidden><span class="who" id="iWho"></span><span id="iText"></span></div></div>
+
+  <div class="bar">
+    <button class="sp opp sel" id="bOpp">상대 발언</button>
+    <button class="sp me" id="bMe">내 발언</button>
+    <button class="help" id="bHelp">💡 반박 도와줘</button>
+    <button class="stop" id="bStop">■ 끝내기</button>
+  </div>
+</section>
+
+<!-- 3. 정리 화면 -->
+<section class="screen" id="end">
+  <h1 id="endTitle">대화 정리</h1>
+  <p class="sub" id="endSub"></p>
+  <div id="sumList"></div>
+  <details><summary>받아쓴 대화 전체 보기</summary><div class="card" id="allLines"></div></details>
+  <p class="sub" style="margin-top:12px">대화 내용은 저장하지 않아요. 이 화면을 닫으면 사라져요.</p>
+  <div class="spacer"></div>
+  <button class="go" id="againBtn">처음으로</button>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const AUTO_CARD_MS=3000;   // 상대가 이만큼 조용하면 카드를 띄움
+const MIN_CHARS=8;         // 이보다 짧은 상대 말은 카드로 만들지 않음
+
+/* ---- 듣기 부분 (나중에 서버 방식으로 바꿔 끼울 자리) ---- */
+function makeListener({onInterim,onFinal,onState}){
+  let rec=null,want=false;
+  function boot(){
+    rec=new SR();rec.lang='ko-KR';rec.continuous=true;rec.interimResults=true;
+    rec.onstart=()=>onState('on');
+    rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)onFinal(t.trim());else it+=t}onInterim(it)};
+    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;onState('need')}};
+    rec.onend=()=>{onInterim('');if(want)setTimeout(()=>{if(want)try{boot();rec.start()}catch(_){onState('off')}},250);else onState('off')};
+  }
+  return{
+    start(){want=true;try{boot();rec.start()}catch(_){onState('off')}},
+    stop(){want=false;try{rec&&rec.stop()}catch(_){}},
+    get on(){return want}
+  };
+}
+
+/* ---- 화면 ---- */
+let mode='work',side='찬성',speaker='opp',lines=[],cards=[],oppBuf='',quietTimer=0;
+function seg(id,set){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.classList.toggle('sel',x===b));set(b.dataset.v)})}
+seg('modeSeg',v=>{mode=v;$('sideBox').hidden=v!=='class'});
+seg('sideSeg',v=>side=v);
+if(!SR){$('noSupport').hidden=false;$('goBtn').disabled=true;$('goBtn').style.opacity=.4}
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('show',s.id===id));window.scrollTo(0,0)}
+const label=w=>w==='opp'?'상대':'나';
+
+const STATE={on:['듣는 중',''],off:['멈춤 · 누르면 다시 듣기','off'],need:['마이크 허용 필요','need']};
+function setState(s){$('live').textContent=STATE[s][0];$('live').className='live '+STATE[s][1]}
+
+function setCard(html){$('cardBox').innerHTML=html;document.querySelector('.coach').scrollTop=0}
+function waitCard(){setCard(`<div class="card wait">${speaker==='opp'?'상대가 말을 마치면 여기에 반박할 말이 나와요.':'상대 발언 버튼을 누르고 상대 말을 들려주세요.'}</div>`)}
+function cardHTML(c){
+  const ph='<span class="ph">3단계에서 AI가 채워요</span>';
+  const rows=[['claim','상대 주장',esc(c.claim)],['','약점',ph],['counter','이렇게 반박하세요',ph],['','근거',ph],['','내 주장의 이점',ph]];
+  if(mode==='class')rows.push(['say','이렇게 말해 보세요',ph]);
+  return '<div class="card">'+rows.map(([k,t,v])=>`<div class="row ${k}"><small>${t}</small><p>${v}</p></div>`).join('')+'</div>';
+}
+function renderPrev(){
+  const old=cards.slice(0,-1).reverse();
+  $('prevBox').hidden=!old.length;
+  $('prevSum').textContent=`이전 코칭 ${old.length}개 보기`;
+  $('prevList').innerHTML=old.map(c=>`<div class="card">${esc(c.claim)}</div>`).join('');
+}
+function makeCard(){
+  clearTimeout(quietTimer);
+  const t=oppBuf.trim();oppBuf='';
+  if(t.length<MIN_CHARS)return false;
+  cards.push({claim:t});setCard(cardHTML(cards[cards.length-1]));renderPrev();return true;
+}
+
+function drawLines(){
+  $('lines').innerHTML=lines.length?lines.map(l=>`<div class="line"><span class="who ${l.who}">${label(l.who)}</span><span>${esc(l.text)}</span></div>`).join(''):'<p class="empty">아직 받아쓴 말이 없어요.</p>';
+  $('log').scrollTop=1e6;
+}
+function onFinal(t){
+  if(!t)return;
+  const last=lines[lines.length-1];
+  if(last&&last.who===speaker)last.text+=' '+t;else lines.push({who:speaker,text:t});
+  drawLines();
+  if(speaker==='opp'){oppBuf+=' '+t;clearTimeout(quietTimer);quietTimer=setTimeout(makeCard,AUTO_CARD_MS)}
+}
+function onInterim(t){
+  $('interim').hidden=!t;$('iText').textContent=t;
+  $('iWho').textContent=label(speaker);$('iWho').className='who '+speaker;
+  if(t&&speaker==='opp')clearTimeout(quietTimer);  // 아직 말하는 중이면 카드 미루기
+  if(t)$('log').scrollTop=1e6;
+}
+function setSpeaker(w){
+  if(w===speaker)return;
+  if(speaker==='opp')makeCard();   // 상대 차례가 끝나면 바로 카드
+  speaker=w;
+  $('bOpp').classList.toggle('sel',w==='opp');$('bMe').classList.toggle('sel',w==='me');
+  if(!cards.length)waitCard();
+}
+
+const L=SR?makeListener({onInterim,onFinal,onState:setState}):null;
+
+$('goBtn').addEventListener('click',()=>{
+  const t=$('topic').value.trim()||'주제 없음';
+  $('topTitle').textContent=(mode==='class'?`🏫 ${side} · `:'💼 ')+t;
+  lines=[];cards=[];oppBuf='';speaker='me';setSpeaker('opp');
+  drawLines();waitCard();renderPrev();
+  show('talk');L.start();
+});
+$('live').addEventListener('click',()=>{if(L.on)L.stop();else L.start()});
+$('bOpp').addEventListener('click',()=>setSpeaker('opp'));
+$('bMe').addEventListener('click',()=>setSpeaker('me'));
+$('bHelp').addEventListener('click',()=>{
+  if(makeCard())return;
+  const lastOpp=[...lines].reverse().find(l=>l.who==='opp');
+  if(lastOpp){cards.push({claim:lastOpp.text});setCard(cardHTML(cards[cards.length-1]));renderPrev()}
+  else setCard('<div class="card wait">아직 받아쓴 상대 말이 없어요.</div>');
+});
+$('bStop').addEventListener('click',()=>{
+  L.stop();makeCard();
+  $('endTitle').textContent=mode==='class'?'토론 정리':'대화 정리';
+  $('endSub').textContent='주제: '+$('topTitle').textContent.replace(/^\S+ /,'');
+  $('sumList').innerHTML=cards.length?cards.map((c,i)=>`<div class="sum"><small>상대 주장 ${i+1}</small><p>${esc(c.claim)}</p><small>나의 반박</small><p class="ph">3단계에서 AI가 채워요</p></div>`).join(''):'<div class="sum">받아쓴 상대 주장이 없어요.</div>';
+  $('allLines').innerHTML=lines.map(l=>`<p><b>${label(l.who)}</b> ${esc(l.text)}</p>`).join('')||'없음';
+  show('end');
+});
+$('againBtn').addEventListener('click',()=>show('start'));
+}
+</script>
+</body>
+</html>
